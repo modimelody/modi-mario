@@ -68,21 +68,19 @@
     border: 2px solid rgba(255,255,255,.5); border-radius: 8px;
   }
 
-  /* Big JUMP / DUCK thumb buttons (touch devices) */
-  .pad { display: none; }
-  .pad button {
-    width: 92px; height: 92px; border-radius: 50%;
-    font: bold 15px "Courier New", monospace; color: #fff;
-    background: rgba(0,0,0,.4);
-    border: 3px solid rgba(255,255,255,.6);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  /* "Skip tutorial" button, top-right of the game while the tutorial runs */
+  #skipBtn {
+    position: absolute; top: 8px; right: 8px; z-index: 2; display: none;
+    font: bold 14px "Courier New", monospace; color: #fff;
+    background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.6);
+    border-radius: 8px; padding: 8px 12px;
   }
-  .pad button b { font-size: 28px; line-height: 1; }
-  .pad button.held { background: rgba(255,153,51,.6); transform: scale(.94); }
-  #jumpBtn { border-color: rgba(125,255,125,.8); }
+  body.in-tut #skipBtn { display: block; }
+
+  /* Gesture reminder under the game (portrait phones) */
+  .touch-hint { display: none; margin-top: 18px; font-size: 15px; opacity: .85; text-align: center; line-height: 1.8; }
 
   body.touch .corner { display: flex; }
-  body.touch .pad { display: flex; }
   body.touch .help, body.touch #mute { display: none; }
 
   /* Phone in landscape: give the game the whole screen, buttons float over the sides */
@@ -90,12 +88,6 @@
     h1, .help, #mute { display: none; }
     #wrap { width: min(100vw - env(safe-area-inset-left) - env(safe-area-inset-right), calc(100dvh * 960 / 420)); }
     canvas { border-width: 0; border-radius: 0; box-shadow: none; }
-    body.touch .pad {
-      position: fixed; inset: auto 0 0 0;
-      padding: 0 calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
-      justify-content: space-between; pointer-events: none; z-index: 3;
-    }
-    body.touch .pad button { pointer-events: auto; }
   }
 
   /* Phone in portrait: game on top, big buttons underneath */
@@ -104,11 +96,7 @@
     h1 small { font-size: 12px; }
     #wrap { width: 100vw; }
     canvas { border-width: 3px 0; border-radius: 0; }
-    body.touch .pad {
-      width: 100%; justify-content: space-between;
-      padding: 28px 24px 10px;
-    }
-    body.touch .pad button { width: 110px; height: 110px; }
+    body.touch .touch-hint { display: block; }
   }
 
   /* "Rotate your phone" tip, portrait touch screens only */
@@ -139,18 +127,17 @@
     <div class="corner">
       <button id="pauseBtn" type="button" aria-label="Pause">⏸</button>
       <button id="muteIcon" type="button" aria-label="Mute" data-mute data-on="🔊" data-off="🔇">🔊</button>
+      <button id="helpBtn" type="button" aria-label="How to play">?</button>
       <button id="fsBtn" type="button" aria-label="Full screen">⛶</button>
     </div>
+    <button id="skipBtn" type="button">SKIP ›</button>
   </div>
 
-  <div class="pad">
-    <button id="duckBtn" type="button" aria-label="Duck"><b>⬇</b>DUCK</button>
-    <button id="jumpBtn" type="button" aria-label="Jump"><b>⬆</b>JUMP</button>
-  </div>
+  <div class="touch-hint">👆 Tap anywhere = jump (tap again = double jump)<br />👇 Swipe down = duck (hold to stay down)</div>
 
   <div class="help">
     <kbd>Space</kbd>/<kbd>↑</kbd> jump (double jump!) &nbsp;·&nbsp; <kbd>↓</kbd> duck &nbsp;·&nbsp; <kbd>P</kbd> pause &nbsp;·&nbsp; <kbd>M</kbd> mute<br />
-    Mobile: tap the game or JUMP to jump, hold DUCK to duck.<br />
+    <kbd>T</kbd> tutorial &nbsp;·&nbsp; Mobile: tap to jump, swipe down to duck.<br />
     Grab 🍵 Chai to sprint, 🍬 Melody for points, 🗳️ EVM for a 5-second shield, 👜 Jhola to clear the road.
   </div>
   <button id="mute" type="button" data-mute data-on="🔊 Sound: On (M)" data-off="🔇 Sound: Off (M)">🔊 Sound: On (M)</button>
@@ -166,27 +153,12 @@
     // ----- Mobile controls -----
     if (isTouch) document.body.classList.add("touch");
     updateMuteUI();
-
-    // Hold-to-press helper that works with fingers and mice and never scrolls or zooms
-    function holdButton(el, onDown, onUp) {
-      const down = (e) => { e.preventDefault(); el.classList.add("held"); el.setPointerCapture?.(e.pointerId); onDown(); };
-      const up = () => { el.classList.remove("held"); onUp && onUp(); };
-      el.addEventListener("pointerdown", down);
-      el.addEventListener("pointerup", up);
-      el.addEventListener("pointercancel", up);
-      el.addEventListener("lostpointercapture", up);
-      el.addEventListener("contextmenu", (e) => e.preventDefault());
-    }
-    holdButton(document.getElementById("jumpBtn"), () => {
-      if (state.mode === "paused") togglePause("play"); else jump();
-    });
-    holdButton(document.getElementById("duckBtn"), () => {
-      if (state.mode === "paused") togglePause("play");
-      setTouchDuck(true);
-    }, () => setTouchDuck(false));
+    syncBodyClass();
 
     document.getElementById("pauseBtn").addEventListener("click", (e) => { togglePause(); e.currentTarget.blur(); });
     document.getElementById("muteIcon").addEventListener("click", (e) => { toggleMute(); e.currentTarget.blur(); });
+    document.getElementById("helpBtn").addEventListener("click", (e) => { startTutorial(); e.currentTarget.blur(); });
+    document.getElementById("skipBtn").addEventListener("click", (e) => { finishTutorial(); e.currentTarget.blur(); });
     document.getElementById("mute").addEventListener("click", (e) => { toggleMute(); e.currentTarget.blur(); });
 
     // Full screen + lock to landscape where the browser supports it (Android Chrome).
