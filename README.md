@@ -6,14 +6,40 @@ A satirical endless runner built with plain HTML and JavaScript. You play a pixe
 
 [Click Here to Play](https://modimelody.github.io/modi-mario)
 
+
+### Playing on a phone
+
+Phones can't open a file from your computer directly, so serve the folder over your Wi-Fi:
+
+1. On your computer, in this folder, run:
+   ```sh
+   python3 -m http.server 8000
+   ```
+2. Find your computer's local IP address. On a Mac, run `ipconfig getifaddr en0`; you'll get something like `192.168.1.23`.
+3. On a phone connected to the same Wi-Fi, open `http://192.168.1.23:8000` (using your own IP).
+
+To play from anywhere, upload the folder to any static host (GitHub Pages, Netlify and so on).
+
+**Mobile features:**
+- Big **JUMP** and **DUCK** thumb buttons. You can also tap anywhere on the game to jump.
+- **Landscape** gives the game the whole screen, with the buttons floating at the bottom corners.
+- **Portrait** shows a "rotate your phone" tip. Tap *Play in portrait anyway* to keep playing with the buttons below the game.
+- **Pause**, **mute** and **full screen** buttons in the top-left corner of the game. Full screen also locks to landscape on Android. iPhone Safari has no full screen, so use **Share → Add to Home Screen** for a full-screen app instead.
+- Pinch-zoom, double-tap zoom, scrolling, text selection and long-press menus are blocked, so stray taps don't move the page.
+- The game pauses automatically if you switch apps, lock the phone or get a call.
+- The phone vibrates when you get hit or caught, on phones that support it (most Android phones; iPhones don't).
+- The audio clips are unlocked on your first tap, so they play on iPhone too.
+- The game-over screen ignores taps for 0.7 seconds, so a panicked jump doesn't restart the game straight away.
+
 ## Controls
 
-| Action | Keyboard | Touch / mouse |
+| Action | Keyboard | Touch |
 | --- | --- | --- |
-| Jump (press again mid-air to double jump) | `Space`, `↑` or `W` | Tap the top half of the screen |
-| Duck (drops you faster in mid-air) | `↓` or `S` | Hold the bottom half of the screen |
-| Pause | `P` | none |
-| Mute or unmute | `M` | 🔊 button below the game |
+| Jump (press again mid-air to double jump) | `Space`, `↑` or `W` | **JUMP** button, or tap anywhere on the game |
+| Duck (drops you faster in mid-air) | `↓` or `S` | Hold the **DUCK** button |
+| Pause or resume | `P` | ⏸ button (tap the game to resume) |
+| Mute or unmute | `M` | 🔊 button |
+| Full screen | none | ⛶ button (Android) |
 | Start or restart | `Space` | Tap |
 
 ## Rules
@@ -75,7 +101,7 @@ Browsers only allow sound after you interact with the page, so the first sound p
 ## Files
 
 ```
-index.html   page layout, styles, mute button and the canvas
+index.html   page layout, responsive and mobile styles, touch buttons and the canvas
 game.js      game loop, physics, pixel-art sprites, sound effects, spawning, collisions and rendering
 sounds/      audio clips: powerup.mp3, hit.mp3 and gameover.mp3
 README.md    this file

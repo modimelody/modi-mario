@@ -149,24 +149,49 @@ const VOICE = {
 for (const v of Object.values(VOICE)) {
   v.audio = new Audio(v.file);
   v.audio.preload = "auto";
-  v.ok = false;
-  v.audio.addEventListener("canplaythrough", () => { v.ok = true; }, { once: true });
-  v.audio.addEventListener("error", () => { v.ok = false; }, { once: true });
+  v.audio.setAttribute("playsinline", "");
+  v.failed = false;
+  v.audio.addEventListener("error", () => { v.failed = true; }, { once: true });
 }
+// Mobile browsers (iOS Safari especially) only allow audio that was first
+// started from a tap. On the first touch/key, play every clip silently once.
+let audioUnlocked = false;
+function unlockAudio() {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  audio();
+  for (const v of Object.values(VOICE)) {
+    if (v.failed) continue;
+    v.audio.muted = true;
+    v.audio.play().then(() => {
+      v.audio.pause();
+      v.audio.currentTime = 0;
+      v.audio.muted = false;
+    }).catch(() => { v.audio.muted = false; });
+  }
+  if (window.speechSynthesis) speechSynthesis.getVoices();
+}
+addEventListener("pointerdown", unlockAudio, { capture: true });
+addEventListener("keydown", unlockAudio, { capture: true });
 function hindiVoice() {
   const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
   return voices.find((v) => v.lang === "hi-IN") || voices.find((v) => v.lang.startsWith("hi")) || voices.find((v) => v.lang === "en-IN") || null;
 }
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
-function voice(name) {
-  if (muted) return true;
+// Plays a clip; if it's missing or can't play, runs the fallback
+// (text-to-speech for lines with `say`, or the given function).
+function voice(name, fallback) {
+  if (muted) return;
   const v = VOICE[name];
-  if (v.ok) {
+  const fb = () => (fallback ? fallback() : speak(v));
+  if (v.failed) { fb(); return; }
+  try {
     v.audio.currentTime = 0;
-    v.audio.play().catch(() => {});
-    return true;
-  }
-  if (!v.say || !window.speechSynthesis) return false;
+  } catch (e) { /* not loaded yet */ }
+  v.audio.play().catch(() => { v.failed = true; fb(); });
+}
+function speak(v) {
+  if (!v.say || !window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(v.say);
   const hv = hindiVoice();
@@ -176,14 +201,17 @@ function voice(name) {
   u.pitch = v.pitch;
   u.volume = 1;
   speechSynthesis.speak(u);
-  return true;
 }
 
+function updateMuteUI() {
+  document.querySelectorAll("[data-mute]").forEach((el) => {
+    el.textContent = muted ? el.dataset.off : el.dataset.on;
+  });
+}
 function toggleMute() {
   muted = !muted;
   localStorage.setItem("rfr-muted", muted ? "1" : "0");
-  const btn = document.getElementById("mute");
-  if (btn) btn.textContent = muted ? "🔇 Sound: Off (M)" : "🔊 Sound: On (M)";
+  updateMuteUI();
   if (!muted) tone(880, 0.08, "square", 0.08);
 }
 
@@ -280,8 +308,13 @@ reset();
 
 // ---------- Input ----------
 const keys = {};
+const isTouch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 function jump() {
-  if (state.mode === "title" || state.mode === "over") { startGame(); return; }
+  if (state.mode === "title") { startGame(); return; }
+  if (state.mode === "over") {
+    if (performance.now() - state.overAt > 700) startGame(); // avoid instant accidental restarts
+    return;
+  }
   if (state.mode !== "play") return;
   const p = state.player;
   if (p.jumps < 2) {
@@ -301,21 +334,30 @@ addEventListener("keydown", (e) => {
   if (keys[e.code]) return;
   keys[e.code] = true;
   if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") jump();
-  if (e.code === "KeyP" && (state.mode === "play" || state.mode === "paused")) {
-    state.mode = state.mode === "play" ? "paused" : "play";
-    SFX.pause();
-  }
+  if (e.code === "KeyP") togglePause();
   if (e.code === "KeyM") toggleMute();
 });
+function togglePause(force) {
+  if (state.mode !== "play" && state.mode !== "paused") return;
+  const next = force || (state.mode === "play" ? "paused" : "play");
+  if (next === state.mode) return;
+  state.mode = next;
+  SFX.pause();
+}
+// Auto-pause when the phone locks, the tab is hidden, or a call comes in
+document.addEventListener("visibilitychange", () => { if (document.hidden) togglePause("paused"); });
+addEventListener("blur", () => togglePause("paused"));
 addEventListener("keyup", (e) => { keys[e.code] = false; });
 
+// Touch: tap anywhere on the game to jump (or resume if paused);
+// the on-screen DUCK button (index.html) sets touchDuck while held.
 let touchDuck = false;
 canvas.addEventListener("pointerdown", (e) => {
-  const rect = canvas.getBoundingClientRect();
-  const y = (e.clientY - rect.top) / rect.height;
-  if (y > 0.55 && state.mode === "play") touchDuck = true;
-  else jump();
+  e.preventDefault();
+  if (state.mode === "paused") { togglePause("play"); return; }
+  jump();
 });
+function setTouchDuck(on) { touchDuck = on; }
 addEventListener("pointerup", () => { touchDuck = false; });
 addEventListener("pointercancel", () => { touchDuck = false; });
 
@@ -380,6 +422,8 @@ function update() {
 
   if (p.x + 8 < s.chaserX) {
     s.mode = "over";
+    s.overAt = performance.now();
+    if (navigator.vibrate) navigator.vibrate([80, 60, 160]);
     SFX.over();
     setTimeout(() => voice("gameover"), 350);
     s.shake = 25;
@@ -422,11 +466,12 @@ function update() {
         o.gone = true;
       } else if (p.hurt <= 0) {
         p.hurt = 60;
-        if (!voice("hit")) SFX.hit();
+        voice("hit", SFX.hit);
         s.targetX -= 70;
         p.x -= 30;
         s.chaserX += 25;
         s.shake = 12;
+        if (navigator.vibrate) navigator.vibrate(60);
         popup(pick(HIT_QUIPS), Math.max(20, p.x - 60), p.y - 30, "#ff6b6b", 16);
         burst(p.x + 18, p.y + 24, "#ff6b6b", 14);
       }
@@ -715,13 +760,14 @@ function drawOverlay() {
     text("RESPONSIBILITIES", W / 2, 162, 48, "#ff9933", "center");
     text("— ModiJi Edition —", W / 2, 192, 18, "#7dff7d", "center");
     text("Jump over press conferences. Duck journalists' questions.", W / 2, 225, 16, "#fff", "center");
-    if (Math.floor(s.t / 30) % 2) text("PRESS SPACE OR TAP TO START", W / 2, 275, 22, "#ffe066", "center");
+    if (Math.floor(s.t / 30) % 2) text(isTouch ? "TAP TO START" : "PRESS SPACE OR TAP TO START", W / 2, 275, 22, "#ffe066", "center");
     if (best) text(`BEST: ${best}`, W / 2, 305, 16, "#9be7ff", "center");
   } else if (s.mode === "paused") {
     ctx.fillStyle = "rgba(0,0,0,0.5)";
     ctx.fillRect(0, 0, W, H);
     text("PAUSED", W / 2, 180, 44, "#fff", "center");
     text("(Another foreign trip, probably.)", W / 2, 220, 16, "#ccc", "center");
+    text(isTouch ? "TAP TO RESUME" : "PRESS P TO RESUME", W / 2, 270, 20, "#ffe066", "center");
   } else if (s.mode === "over") {
     const days = Math.floor(s.dist / 400);
     ctx.fillStyle = "rgba(20,10,30,0.75)";
@@ -732,7 +778,8 @@ function drawOverlay() {
     text(`SCORE: ${days + s.points}`, W / 2, 220, 28, "#ffe066", "center");
     if (s.newBest) text("NEW RECORD! 56-INCH PERFORMANCE!", W / 2, 252, 16, "#7dff7d", "center");
     text(`Now he has to ${s.fate || (s.fate = pick(FATES))}!`, W / 2, 290, 18, "#ccc", "center");
-    if (Math.floor(s.t / 30) % 2) text("PRESS SPACE TO RUN AWAY AGAIN", W / 2, 340, 20, "#ffe066", "center");
+    if (performance.now() - s.overAt > 700 && Math.floor(s.t / 30) % 2)
+      text(isTouch ? "TAP TO RUN AWAY AGAIN" : "PRESS SPACE TO RUN AWAY AGAIN", W / 2, 340, 20, "#ffe066", "center");
   }
 }
 
