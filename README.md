@@ -2,15 +2,14 @@
 
 A satirical endless runner built with plain HTML and JavaScript. You play a pixel-art caricature of ModiJi, in a white beard, glasses and a saffron "Modi jacket", running from a storm cloud of the **responsibilities ModiJi runs from**. How long can he avoid a press conference?
 
+Demo
+Click here to play
+
+Controls
+
 ## How to play
 
-No build step or install is needed. Open `index.html` in any modern browser:
-
-```sh
-open index.html        # macOS
-xdg-open index.html    # Linux
-start index.html       # Windows
-```
+Click Here to Play(https://modimelody.github.io/modi-mario/)
 
 ## Controls
 
