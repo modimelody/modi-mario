@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Running From Responsibilities — ModiJi Edition</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: #1b1530;
+    color: #fff;
+    font-family: "Courier New", monospace;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    user-select: none; -webkit-user-select: none;
+  }
+  h1 { font-size: 22px; margin: 10px 0 8px; letter-spacing: 1px; text-align: center; }
+  h1 span { color: #ff9933; }
+  h1 small { display: block; font-size: 14px; color: #7dff7d; margin-top: 4px; }
+  #mute {
+    margin-top: 14px; font: bold 14px "Courier New", monospace;
+    background: #333; color: #fff; border: 2px solid #000; border-radius: 4px;
+    padding: 6px 12px; cursor: pointer; box-shadow: 0 3px 0 #000;
+  }
+  #mute:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
+  #wrap { position: relative; width: min(960px, 98vw); aspect-ratio: 960 / 420; }
+  canvas {
+    width: 100%; height: 100%; display: block;
+    image-rendering: pixelated;
+    border: 4px solid #000; border-radius: 6px;
+    box-shadow: 0 8px 0 #000;
+    touch-action: none;
+  }
+  .help { font-size: 13px; opacity: .8; margin-top: 16px; text-align: center; line-height: 1.6; padding: 0 10px; }
+  kbd { background: #333; border: 1px solid #666; border-radius: 3px; padding: 1px 5px; }
+</style>
+</head>
+<body>
+  <h1>RUNNING FROM <span>RESPONSIBILITIES</span><small>the ones ModiJi runs from · a satire game</small></h1>
+  <div id="wrap"><canvas id="game" width="960" height="420"></canvas></div>
+  <div class="help">
+    <kbd>Space</kbd>/<kbd>↑</kbd> jump (double jump!) &nbsp;·&nbsp; <kbd>↓</kbd> duck &nbsp;·&nbsp; <kbd>P</kbd> pause &nbsp;·&nbsp; <kbd>M</kbd> mute<br />
+    Mobile: tap top half to jump, bottom half to duck.<br />
+    Grab 🍵 Chai to sprint, 🍬 Melody for points, 🗳️ EVM for a 5-second shield, 👜 Jhola to clear the road.
+  </div>
+  <button id="mute" type="button">🔊 Sound: On (M)</button>
+  <script src="game.js"></script>
+  <script>
+    const muteBtn = document.getElementById("mute");
+    muteBtn.textContent = muted ? "🔇 Sound: Off (M)" : "🔊 Sound: On (M)";
+    muteBtn.addEventListener("click", () => { toggleMute(); muteBtn.blur(); });
+  </script>
+</body>
+</html>
